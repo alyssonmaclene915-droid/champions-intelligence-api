@@ -13,7 +13,7 @@ app.use(express.json());
 
 const PORT = process.env.PORT || 3000;
 
-const FOOTBALL_API_URL = "https://v3.football.api-sports.io";
+const PITCHAPI_BASE_URL = "https://api.pitchapi.dev/v1";
 
 // Rota principal
 app.get("/", (req, res) => {
@@ -32,78 +32,57 @@ app.get("/health", (req, res) => {
   });
 });
 
-// Dados gerais da Champions League
+// Dados gerais - integracao em desenvolvimento
 app.get("/api/v1/data", (req, res) => {
   res.json({
     success: true,
     competition: "UEFA Champions League",
-    message: "API online. Integracao com API-Football em andamento.",
+    message: "Integracao com PitchAPI em andamento.",
     data: null
   });
 });
 
-// Consultar competicoes na API-Football
+// Consultar catalogo de competicoes na PitchAPI
 app.get("/api/v1/competitions", async (req, res) => {
   try {
-    const apiKey = process.env.API_FOOTBALL_KEY;
+    const apiKey = process.env.PITCHAPI_KEY;
 
     if (!apiKey) {
       return res.status(500).json({
         success: false,
-        message: "API_FOOTBALL_KEY nao configurada no servidor."
-      });
-    }
-
-    const season = Number(req.query.season) || 2026;
-
-    if (!Number.isInteger(season) || season < 1900 || season > 2100) {
-      return res.status(400).json({
-        success: false,
-        message: "Temporada invalida."
+        message: "PITCHAPI_KEY nao configurada no servidor."
       });
     }
 
     const response = await axios.get(
-      `${FOOTBALL_API_URL}/leagues`,
+      `${PITCHAPI_BASE_URL}/leagues`,
       {
-        params: {
-          name: "UEFA Champions League",
-          season: season
-        },
         headers: {
-          "x-apisports-key": apiKey
+          "X-API-KEY": apiKey
         },
         timeout: 15000
       }
     );
 
-    if (response.data.errors &&
-        Object.keys(response.data.errors).length > 0) {
-      return res.status(502).json({
-        success: false,
-        message: "A API-Football retornou um erro.",
-        errors: response.data.errors
-      });
-    }
-
-    res.json({
+    return res.json({
       success: true,
-      competition: "UEFA Champions League",
-      season: season,
-      results: response.data.results,
-      data: response.data.response
+      source: "PitchAPI",
+      data: response.data.data
     });
 
   } catch (error) {
+    const apiStatus = error.response?.status || null;
+
     console.error(
-      "Erro na consulta da API-Football:",
-      error.response?.status || error.message
+      "Erro na consulta da PitchAPI:",
+      apiStatus || error.message
     );
 
-    res.status(502).json({
+    return res.status(502).json({
       success: false,
-      message: "Nao foi possivel consultar a API-Football.",
-      apiStatus: error.response?.status || null
+      message: "Nao foi possivel consultar a PitchAPI.",
+      apiStatus: apiStatus,
+      apiError: error.response?.data?.error?.code || null
     });
   }
 });
